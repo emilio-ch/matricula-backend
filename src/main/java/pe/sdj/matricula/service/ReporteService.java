@@ -1,5 +1,6 @@
 package pe.sdj.matricula.service;
 
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
@@ -19,6 +20,7 @@ import pe.sdj.matricula.repository.MatriculaRepository;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -108,8 +110,11 @@ public class ReporteService {
             if (gradoId != null) ps.add(cb.equal(root.get("seccion").get("grado").get("id"), gradoId));
             if (seccionId != null) ps.add(cb.equal(root.get("seccion").get("id"), seccionId));
             if (estado != null) ps.add(cb.equal(root.get("estado"), estado));
-            if (desde != null) ps.add(cb.greaterThanOrEqualTo(root.get("fechaReserva"), desde.atStartOfDay(zona).toInstant()));
-            if (hasta != null) ps.add(cb.lessThan(root.get("fechaReserva"), hasta.plusDays(1).atStartOfDay(zona).toInstant()));
+            // Misma fecha que muestra la tabla (ver fila()): la de matrícula confirmada si existe,
+            // si no, la de reserva. Así, si la fila dice "martes", aparece al filtrar por el martes.
+            Expression<Instant> fechaMostrada = cb.coalesce(root.<Instant>get("fechaMatricula"), root.<Instant>get("fechaReserva"));
+            if (desde != null) ps.add(cb.greaterThanOrEqualTo(fechaMostrada, desde.atStartOfDay(zona).toInstant()));
+            if (hasta != null) ps.add(cb.lessThan(fechaMostrada, hasta.plusDays(1).atStartOfDay(zona).toInstant()));
             return cb.and(ps.toArray(new Predicate[0]));
         };
     }
