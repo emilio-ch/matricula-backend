@@ -47,6 +47,17 @@ public class AdminController {
         return ApiResponse.page(reportes.consultar(periodo, gradoId, seccionId, estado, desde, hasta, pageable));
     }
 
+    @GetMapping("/reportes/matriculas/indicadores")
+    @PreAuthorize("hasAuthority('GENERAR_REPORTES')")
+    public ApiResponse<IndicadoresReporteDto> indicadores(@RequestParam(required = false) String periodo,
+                                                          @RequestParam(required = false) Long gradoId,
+                                                          @RequestParam(required = false) Long seccionId,
+                                                          @RequestParam(required = false) EstadoMatricula estado,
+                                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+                                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return ApiResponse.ok(reportes.indicadores(periodo, gradoId, seccionId, estado, desde, hasta));
+    }
+
     @GetMapping("/reportes/matriculas/exportacion")
     @PreAuthorize("hasAuthority('GENERAR_REPORTES')")
     public ResponseEntity<byte[]> exportar(@RequestParam(required = false) String periodo,

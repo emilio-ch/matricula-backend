@@ -101,12 +101,22 @@ public class SeccionService {
             }
             s.setAforoMaximo(req.aforoMaximo());
         }
+        EstadoSeccion anterior = s.getEstado();
+        boolean reabre = req.estado() == EstadoSeccion.ABIERTA && anterior != EstadoSeccion.ABIERTA;
+        // RF21: solo se reabre una sección que todavía tiene capacidad disponible
+        if (reabre && s.getAforoMaximo() - uso[0] - uso[1] <= 0) {
+            throw BusinessException.conflict("SIN_CAPACIDAD",
+                    "La sección no tiene vacantes. Aumenta primero el aforo con Editar y luego reábrela.");
+        }
         if (req.estado() != null) s.setEstado(req.estado());
         if (req.aula() != null) s.setAula(req.aula());
         if (req.docenteResponsable() != null) s.setDocenteResponsable(req.docenteResponsable());
 
-        auditoria.registrar("MODIFICAR_SECCION", "Sección " + s.getId() + ": aforo=" + s.getAforoMaximo()
-                + ", estado=" + s.getEstado());
+        String accion = reabre ? "REABRIR_SECCION"
+                : (req.estado() == EstadoSeccion.CERRADA && anterior != EstadoSeccion.CERRADA) ? "CERRAR_SECCION"
+                : "MODIFICAR_SECCION";
+        auditoria.registrar(accion, "Sección " + s.getGrado().getNombre() + " " + s.getNombre() + " (id " + s.getId()
+                + "): aforo=" + s.getAforoMaximo() + ", estado=" + s.getEstado());
         return aDto(s, uso);
     }
 

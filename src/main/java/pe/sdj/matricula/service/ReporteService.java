@@ -15,6 +15,7 @@ import pe.sdj.matricula.config.AppProperties;
 import pe.sdj.matricula.domain.EstadoMatricula;
 import pe.sdj.matricula.domain.Matricula;
 import pe.sdj.matricula.dto.AdminDtos.FilaReporteDto;
+import pe.sdj.matricula.dto.AdminDtos.IndicadoresReporteDto;
 import pe.sdj.matricula.repository.MatriculaRepository;
 
 import java.io.ByteArrayOutputStream;
@@ -43,6 +44,24 @@ public class ReporteService {
                                           LocalDate desde, LocalDate hasta, Pageable pageable) {
         validarRango(desde, hasta);
         return matriculas.findAll(spec(periodo, gradoId, seccionId, estado, desde, hasta), pageable).map(this::fila);
+    }
+
+    @Transactional(readOnly = true)
+    public IndicadoresReporteDto indicadores(String periodo, Long gradoId, Long seccionId, EstadoMatricula estado,
+                                             LocalDate desde, LocalDate hasta) {
+        validarRango(desde, hasta);
+        return calcular(spec(periodo, gradoId, seccionId, estado, desde, hasta));
+    }
+
+    private IndicadoresReporteDto calcular(Specification<Matricula> base) {
+        return new IndicadoresReporteDto(matriculas.count(base),
+                matriculas.count(base.and(conEstado(EstadoMatricula.MATRICULADO))),
+                matriculas.count(base.and(conEstado(EstadoMatricula.RESERVA_PENDIENTE))),
+                matriculas.count(base.and(conEstado(EstadoMatricula.EXPIRADA))));
+    }
+
+    private static Specification<Matricula> conEstado(EstadoMatricula e) {
+        return (root, q, cb) -> cb.equal(root.get("estado"), e);
     }
 
     @Transactional
@@ -80,6 +99,27 @@ public class ReporteService {
                 r.createCell(6).setCellValue(d.estado().name());
             }
             for (int c = 0; c < cab.length; c++) hoja.autoSizeColumn(c);
+
+            // RF22: la hoja "Indicadores" usa exactamente los mismos filtros que las filas
+            IndicadoresReporteDto ind = calcular(spec(periodo, gradoId, seccionId, estado, desde, hasta));
+            Sheet resumen = wb.createSheet("Indicadores");
+            Object[][] datos = {
+                    {"Indicador", "Cantidad"},
+                    {"Total de registros", ind.total()},
+                    {"Matriculados", ind.matriculados()},
+                    {"Reservas pendientes", ind.reservasPendientes()},
+                    {"Reservas caducadas", ind.expiradas()},
+            };
+            for (int k = 0; k < datos.length; k++) {
+                Row fila = resumen.createRow(k);
+                Cell a = fila.createCell(0);
+                a.setCellValue(String.valueOf(datos[k][0]));
+                Cell b = fila.createCell(1);
+                if (datos[k][1] instanceof Long n) b.setCellValue(n); else b.setCellValue(String.valueOf(datos[k][1]));
+                if (k == 0) { a.setCellStyle(negrita); b.setCellStyle(negrita); }
+            }
+            resumen.autoSizeColumn(0);
+            resumen.autoSizeColumn(1);
             wb.write(out);
             auditoria.registrar("EXPORTAR_REPORTE", "Reporte de matrículas exportado (" + lista.size() + " filas)");
             return out.toByteArray();

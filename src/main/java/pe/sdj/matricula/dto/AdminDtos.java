@@ -22,6 +22,10 @@ public final class AdminDtos {
                                long matriculadosHoy, List<OcupacionSeccionDto> porSeccion) {
     }
 
+    /** RF22: indicadores calculados con los mismos filtros del reporte y de la exportación. */
+    public record IndicadoresReporteDto(long total, long matriculados, long reservasPendientes, long expiradas) {
+    }
+
     public record FilaReporteDto(Long matriculaId, String estudiante, String dni, String grado, String seccion,
                                  LocalDate fecha, EstadoMatricula estado) {
     }

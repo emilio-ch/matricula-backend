@@ -104,7 +104,7 @@ public class MatriculaService {
 
         CodigoPago cp = new CodigoPago();
         cp.setMatricula(m);
-        cp.setCodigo(generarCodigo(periodo, e.getId()));
+        cp.setCodigo(generarCodigo(periodo, e));
         cp.setMonto(s.getGrado().getMontoMatricula() != null ? s.getGrado().getMontoMatricula()
                 : props.getMatricula().getMontoDefecto());
         cp.setFechaGeneracion(ahora);
@@ -224,10 +224,16 @@ public class MatriculaService {
         }
     }
 
-    private String generarCodigo(String periodo, Long estudianteId) {
-        long intento = matriculas.countByEstudianteIdAndPeriodoAcademico(estudianteId, periodo);
+    /**
+     * RF6: el código queda vinculado al DNI del estudiante: S{periodo}-{DNI}-{n.º de intento}, p. ej. S2027-78451236-001.
+     * Si el DNI no es numérico se usa un número aleatorio; siempre se verifica que no exista.
+     */
+    private String generarCodigo(String periodo, Estudiante e) {
+        long intento = matriculas.countByEstudianteIdAndPeriodoAcademico(e.getId(), periodo);
+        String dni = e.getDni() == null ? "" : e.getDni().replaceAll("\\D", "");
         for (int i = 0; i < 8; i++) {
-            String c = "S%s-%08d-%03d".formatted(periodo, random.nextInt(100_000_000), intento);
+            String base = dni.length() >= 8 ? dni : "%08d".formatted(random.nextInt(100_000_000));
+            String c = "S%s-%s-%03d".formatted(periodo, base, intento + i);
             if (!codigos.existsByCodigo(c)) {
                 return c;
             }
